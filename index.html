@@ -43,6 +43,7 @@
   .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#eef2f6}
   .tag.Em\ uso{background:#e4f4ea;color:var(--ok)}
   .tag.Em\ manutenção{background:#fff3d6;color:#8a5a00}
+  .tag.sp{background:#ece7fb;color:#4b3a8f;margin-left:6px}
   .tag.Baixado{background:#fde8e7;color:var(--erro)}
   .vazio{text-align:center;color:var(--suave);padding:30px}
   .grade{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
@@ -105,6 +106,9 @@
       <div>
         <label for="fPat">Nº de patrimônio</label>
         <input id="fPat" placeholder="em branco = gerar automático">
+        <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--texto)" id="fSemWrap">
+          <input type="checkbox" id="fSem" style="width:auto"> Item sem patrimônio
+        </label>
       </div>
       <div>
         <label for="fTipo">Tipo *</label>
@@ -202,7 +206,7 @@ const NOME_LOGO = 'ITS';                    // texto usado se a logo não carreg
 
 const $ = s => document.querySelector(s);
 const app = $('#app');
-const estado = { senha:'', tecnico:'', itens:[], proximo:'', busca:'', fStatus:'', fSetor:'', sel:new Set(), editando:null, imprimir:[] };
+const estado = { senha:'', tecnico:'', itens:[], proximo:'', proximoSP:'', fPat:'', busca:'', fStatus:'', fSetor:'', sel:new Set(), editando:null, imprimir:[] };
 const PAT_URL = new URLSearchParams(location.search).get('p');
 
 function guardar(k, v){ try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }
@@ -268,7 +272,7 @@ async function iniciar(){
 
 async function carregar(){
   const j = await api('listar');
-  estado.itens = j.itens || []; estado.proximo = j.proximo || '';
+  estado.itens = j.itens || []; estado.proximo = j.proximo || ''; estado.proximoSP = j.proximoSP || '';
   const uniq = k => [...new Set(estado.itens.map(i=>i[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
   $('#lSetores').innerHTML = uniq('setor').map(s=>`<option>${esc(s)}</option>`).join('');
   $('#lResp').innerHTML = uniq('responsavel').map(s=>`<option>${esc(s)}</option>`).join('');
@@ -284,6 +288,11 @@ function telaLista(){
         ${['Em uso','Em estoque','Em manutenção','Emprestado','Baixado'].map(s=>`<option ${s===estado.fStatus?'selected':''}>${s}</option>`).join('')}</select>
       <select id="fSetorF"><option value="">Todos os setores</option>
         ${setores.map(s=>`<option ${s===estado.fSetor?'selected':''}>${esc(s)}</option>`).join('')}</select>
+      <select id="fPatF">
+        <option value="">Com e sem patrimônio</option>
+        <option value="com" ${estado.fPat==='com'?'selected':''}>Só com patrimônio</option>
+        <option value="sem" ${estado.fPat==='sem'?'selected':''}>Só sem patrimônio</option>
+      </select>
       <button class="prim" id="btNovo">+ Novo</button>
     </div>
     <div class="barra" id="barraSel"></div>
@@ -291,6 +300,7 @@ function telaLista(){
   $('#busca').oninput = e => { estado.busca = e.target.value; desenharTabela(); };
   $('#fStatusF').onchange = e => { estado.fStatus = e.target.value; desenharTabela(); };
   $('#fSetorF').onchange = e => { estado.fSetor = e.target.value; desenharTabela(); };
+  $('#fPatF').onchange = e => { estado.fPat = e.target.value; desenharTabela(); };
   $('#btNovo').onclick = () => abrirForm(null);
   desenharTabela();
 }
@@ -300,6 +310,7 @@ function filtrados(){
   return estado.itens.filter(i =>
     (!estado.fStatus || i.status === estado.fStatus) &&
     (!estado.fSetor || i.setor === estado.fSetor) &&
+    (!estado.fPat || (estado.fPat === 'sem') === !!i.semPatrimonio) &&
     (!b || [i.patrimonio,i.tipo,i.modelo,i.setor,i.responsavel,i.obs].join(' ').toLowerCase().includes(b))
   ).sort((a,b)=>a.patrimonio.localeCompare(b.patrimonio,'pt',{numeric:true}));
 }
@@ -329,7 +340,7 @@ function desenharTabela(){
       <tbody>${lista.map(i=>`
         <tr>
           <td><input type="checkbox" data-sel="${esc(i.patrimonio)}" ${estado.sel.has(i.patrimonio)?'checked':''} style="width:auto"></td>
-          <td class="pat">${esc(i.patrimonio)}</td>
+          <td class="pat">${esc(i.patrimonio)}${i.semPatrimonio?'<span class="tag sp">sem patrimônio</span>':''}</td>
           <td>${esc(i.tipo)}</td>
           <td class="opc">${esc(i.modelo)}</td>
           <td>${esc(i.setor)}</td>
@@ -360,7 +371,7 @@ async function telaFicha(pat){
     app.innerHTML = `
       <div class="card ficha" style="max-width:640px;margin:0 auto">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <h2 style="margin:0">${esc(i.patrimonio)}</h2>
+          <h2 style="margin:0">${esc(i.patrimonio)}${i.semPatrimonio?' <span class="tag sp" style="font-size:13px;vertical-align:middle">sem patrimônio</span>':''}</h2>
           <span class="tag ${esc(i.status)}">${esc(i.status)}</span>
         </div>
         <dl>
@@ -378,7 +389,7 @@ async function telaFicha(pat){
           <button id="fiLista">Ver inventário completo</button>
         </div>
       </div>`;
-    $('#fiEd').onclick = () => abrirForm(i, () => telaFicha(pat));
+    $('#fiEd').onclick = () => abrirForm(i, it => { const p = it?.patrimonio || pat; history.replaceState(null,'','?p='+encodeURIComponent(p)); telaFicha(p); });
     $('#fiEtq').onclick = () => abrirEtiquetas([i]);
     $('#fiLista').onclick = () => { history.replaceState(null,'',location.pathname); location.reload(); };
   }catch(e){
@@ -393,9 +404,14 @@ function abrirForm(item, depois){
   estado.editando = item; aposSalvar = depois || null;
   $('#fTitulo').textContent = item ? 'Editar ' + item.patrimonio : 'Novo equipamento';
   msg($('#fMsg'), '');
-  $('#fPat').value = item ? item.patrimonio : '';
-  $('#fPat').disabled = !!item;
-  $('#fPat').placeholder = estado.proximo ? `em branco = ${estado.proximo}` : 'em branco = gerar automático';
+  const sp = !!item?.semPatrimonio;
+  $('#fSem').checked = false;
+  $('#fSemWrap').style.display = item ? 'none' : 'flex';
+  $('#fPat').value = item && !sp ? item.patrimonio : '';
+  $('#fPat').disabled = !!item && !sp;
+  $('#fPat').previousElementSibling.textContent = sp ? `Atribuir nº de patrimônio (hoje: ${item.patrimonio})` : 'Nº de patrimônio';
+  $('#fPat').placeholder = sp ? 'deixe em branco para continuar sem patrimônio'
+    : (estado.proximo ? `em branco = ${estado.proximo}` : 'em branco = gerar automático');
   $('#fTipo').value = item?.tipo || '';
   $('#fModelo').value = item?.modelo || '';
   $('#fSetor').value = item?.setor || '';
@@ -407,10 +423,20 @@ function abrirForm(item, depois){
   $('#mForm').classList.add('aberto');
   setTimeout(()=> (item ? $('#fTipo') : $('#fPat')).focus(), 50);
 }
+$('#fSem').onchange = () => {
+  const sem = $('#fSem').checked;
+  $('#fPat').disabled = sem;
+  if(sem) $('#fPat').value = '';
+  $('#fPat').placeholder = sem ? `será identificado como ${estado.proximoSP || 'SP-00001'}`
+    : (estado.proximo ? `em branco = ${estado.proximo}` : 'em branco = gerar automático');
+};
 $('#fCancelar').onclick = () => $('#mForm').classList.remove('aberto');
 $('#fSalvar').onclick = async () => {
   const item = {
-    patrimonio: $('#fPat').value, tipo: $('#fTipo').value, modelo: $('#fModelo').value,
+    patrimonio: estado.editando ? estado.editando.patrimonio : $('#fPat').value,
+    novoPatrimonio: estado.editando?.semPatrimonio ? $('#fPat').value : '',
+    semPatrimonio: !estado.editando && $('#fSem').checked,
+    tipo: $('#fTipo').value, modelo: $('#fModelo').value,
     setor: $('#fSetor').value, responsavel: $('#fResp').value, status: $('#fStatus').value,
     instalacao: $('#fInst').value, obs: $('#fObs').value
   };
@@ -419,7 +445,7 @@ $('#fSalvar').onclick = async () => {
   try{
     const j = await api('salvar', { item, editando: !!estado.editando });
     $('#mForm').classList.remove('aberto');
-    if(aposSalvar){ aposSalvar(); return; }
+    if(aposSalvar){ aposSalvar(j.item); return; }
     await carregar(); telaLista();
     if(!estado.editando && j.item && confirmarEtiqueta(j.item)) abrirEtiquetas([j.item]);
   }catch(e){ msg($('#fMsg'), e.message); $('#fSalvar').disabled = false; }
