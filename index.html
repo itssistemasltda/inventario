@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventário ITS</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style id="pageSize"></style>
+<style>
+  :root{
+    --azul:#1f3b57; --azul2:#2c5680; --fundo:#f3f5f8; --borda:#d6dce4;
+    --texto:#1d2733; --suave:#5d6b7a; --ok:#1e7a46; --erro:#b3261e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fundo);color:var(--texto);font-size:15px}
+  header{background:var(--azul);color:#fff;padding:10px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+  header img{height:30px;background:#fff;border-radius:4px;padding:2px 4px}
+  header h1{font-size:17px;margin:0;flex:1}
+  header .quem{font-size:13px;opacity:.85}
+  button{font:inherit;border:1px solid var(--borda);background:#fff;color:var(--texto);border-radius:8px;padding:8px 14px;cursor:pointer}
+  button.prim{background:var(--azul2);border-color:var(--azul2);color:#fff}
+  button.leve{background:transparent;border-color:rgba(255,255,255,.5);color:#fff;padding:6px 10px}
+  button:disabled{opacity:.5;cursor:default}
+  input,select,textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--borda);border-radius:8px;background:#fff;color:var(--texto)}
+  textarea{min-height:64px;resize:vertical}
+  label{display:block;font-size:13px;color:var(--suave);margin:10px 0 4px}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .card{background:#fff;border:1px solid var(--borda);border-radius:12px;padding:16px}
+  .centro{max-width:380px;margin:40px auto}
+  .barra{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+  .barra input{flex:1;min-width:180px}
+  .barra select{width:auto}
+  .msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}
+  .msg.erro{background:#fde8e7;color:var(--erro)}
+  .msg.ok{background:#e4f4ea;color:var(--ok)}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--borda);border-radius:12px;overflow:hidden}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #edf0f3;font-size:14px;vertical-align:middle}
+  th{background:#eef2f6;font-weight:600;color:var(--suave);font-size:13px}
+  tr:last-child td{border-bottom:0}
+  td.pat{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.acoes{white-space:nowrap;text-align:right}
+  td.acoes button{padding:5px 9px;font-size:13px}
+  .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#eef2f6}
+  .tag.Em\ uso{background:#e4f4ea;color:var(--ok)}
+  .tag.Em\ manutenção{background:#fff3d6;color:#8a5a00}
+  .tag.Baixado{background:#fde8e7;color:var(--erro)}
+  .vazio{text-align:center;color:var(--suave);padding:30px}
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  .grade .inteiro{grid-column:1/-1}
+  .modal-fundo{position:fixed;inset:0;background:rgba(15,25,35,.45);display:none;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:10}
+  .modal-fundo.aberto{display:flex}
+  .modal{background:#fff;border-radius:12px;width:100%;max-width:560px;padding:18px}
+  .modal h2{margin:0 0 6px;font-size:18px}
+  .rodape{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+  .ficha dl{display:grid;grid-template-columns:150px 1fr;gap:6px 10px;margin:12px 0}
+  .ficha dt{color:var(--suave);font-size:13px}
+  .ficha dd{margin:0}
+  .previa{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#e9edf2;padding:14px;border-radius:8px;max-height:340px;overflow:auto}
+  .previa .etq{box-shadow:0 1px 4px rgba(0,0,0,.25);background:#fff}
+  .dica{font-size:12px;color:var(--suave);margin-top:8px}
+
+  /* ---------- etiqueta (medidas em mm) ---------- */
+  .etq{width:var(--w);height:var(--h);padding:1mm 1.5mm;display:flex;align-items:center;gap:2mm;overflow:hidden;color:#000;font-family:Arial,Helvetica,sans-serif;background:#fff}
+  .etq .txt{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;gap:.8mm}
+  .etq .logo{height:calc(var(--h) * .42);max-width:100%;object-fit:contain;object-position:left center}
+  .etq .logo-txt{font-weight:900;font-size:calc(var(--h) * .3);line-height:1}
+  .etq .pat{font-weight:900;line-height:1;white-space:nowrap;
+    font-size:min(calc(var(--h) * .24), calc((var(--w) - var(--h) - 4mm) / 5.8))}
+  .etq .qr{height:calc(var(--h) - 2mm);aspect-ratio:1/1;flex:none}
+  .etq .qr svg{width:100%;height:100%;display:block}
+
+  #areaImpressao{display:none}
+  @media print{
+    body{background:#fff}
+    body > *:not(#areaImpressao){display:none !important}
+    #areaImpressao{display:block}
+    #areaImpressao .etq{page-break-after:always;break-after:page}
+    #areaImpressao .etq:last-child{page-break-after:auto;break-after:auto}
+  }
+  @media (max-width:700px){
+    .grade{grid-template-columns:1fr}
+    th.opc,td.opc{display:none}
+    .ficha dl{grid-template-columns:1fr}
+    .ficha dt{margin-top:6px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img id="logoTopo" src="logo.png" alt="ITS" onerror="this.style.display='none'">
+  <h1>Inventário de equipamentos</h1>
+  <span class="quem" id="quem"></span>
+  <button class="leve" id="btSair" style="display:none">Sair</button>
+</header>
+
+<main id="app"></main>
+
+<!-- formulário -->
+<div class="modal-fundo" id="mForm">
+  <div class="modal">
+    <h2 id="fTitulo">Novo equipamento</h2>
+    <div id="fMsg"></div>
+    <div class="grade">
+      <div>
+        <label for="fPat">Nº de patrimônio</label>
+        <input id="fPat" placeholder="em branco = gerar automático">
+      </div>
+      <div>
+        <label for="fTipo">Tipo *</label>
+        <input id="fTipo" list="lTipos" placeholder="Ex.: Computador">
+      </div>
+      <div>
+        <label for="fModelo">Marca / modelo</label>
+        <input id="fModelo" placeholder="Ex.: Dell OptiPlex 3080">
+      </div>
+      <div>
+        <label for="fSetor">Setor</label>
+        <input id="fSetor" list="lSetores" placeholder="Ex.: Recepção">
+      </div>
+      <div>
+        <label for="fResp">Responsável</label>
+        <input id="fResp" list="lResp">
+      </div>
+      <div>
+        <label for="fStatus">Status</label>
+        <select id="fStatus">
+          <option>Em uso</option><option>Em estoque</option><option>Em manutenção</option>
+          <option>Emprestado</option><option>Baixado</option>
+        </select>
+      </div>
+      <div>
+        <label for="fInst">Data de instalação</label>
+        <input id="fInst" type="date">
+      </div>
+      <div class="inteiro">
+        <label for="fObs">Observações</label>
+        <textarea id="fObs"></textarea>
+      </div>
+    </div>
+    <div class="rodape">
+      <button id="fCancelar">Cancelar</button>
+      <button class="prim" id="fSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- etiquetas -->
+<div class="modal-fundo" id="mEtq">
+  <div class="modal">
+    <h2>Imprimir etiquetas</h2>
+    <div class="grade">
+      <div>
+        <label for="eTam">Tamanho da etiqueta</label>
+        <select id="eTam">
+          <option value="45x15" selected>45 × 15 mm (1,5 × 4,5 cm)</option>
+          <option value="50x20">50 × 20 mm</option>
+          <option value="50x25">50 × 25 mm</option>
+          <option value="60x25">60 × 25 mm</option>
+          <option value="70x30">70 × 30 mm</option>
+          <option value="80x30">80 × 30 mm</option>
+          <option value="100x40">100 × 40 mm</option>
+          <option value="custom">Outro…</option>
+        </select>
+      </div>
+      <div id="eCustom" style="display:none">
+        <label>Largura × altura (mm)</label>
+        <div style="display:flex;gap:6px">
+          <input id="eW" type="number" min="20" max="150" value="50">
+          <input id="eH" type="number" min="15" max="150" value="30">
+        </div>
+      </div>
+    </div>
+    <label>Prévia</label>
+    <div class="previa" id="ePrevia"></div>
+    <p class="dica">Na janela de impressão, escolha a impressora térmica, margens “Nenhuma” e escala 100%.
+      O tamanho do papel no driver da impressora precisa ser o mesmo da etiqueta.</p>
+    <div class="rodape">
+      <button id="eFechar">Fechar</button>
+      <button class="prim" id="eImprimir">Imprimir</button>
+    </div>
+  </div>
+</div>
+
+<div id="areaImpressao"></div>
+
+<datalist id="lTipos">
+  <option>Computador</option><option>Notebook</option><option>Monitor</option><option>Impressora</option>
+  <option>Nobreak</option><option>Switch</option><option>Roteador</option><option>Telefone IP</option>
+  <option>Leitor de código de barras</option><option>Tablet</option><option>Projetor</option><option>Outro</option>
+</datalist>
+<datalist id="lSetores"></datalist>
+<datalist id="lResp"></datalist>
+
+<script>
+/* =============== CONFIGURAÇÃO =============== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbyIjJX-qrMAPg7Q2lleI4gMVwDoD7mgAv0_De029u8zJ5WwbKGlbWTUNf5rHtf4IXFm/exec';   // termina em /exec
+const TECNICOS = ['Braulio', 'Mateus'];
+const LOGO_ETIQUETA = 'logo-etiqueta.png'; // logo preto e branco para a impressora térmica
+const NOME_LOGO = 'ITS';                    // texto usado se a logo não carregar
+/* ============================================ */
+
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const estado = { senha:'', tecnico:'', itens:[], proximo:'', busca:'', fStatus:'', fSetor:'', sel:new Set(), editando:null, imprimir:[] };
+const PAT_URL = new URLSearchParams(location.search).get('p');
+
+function guardar(k, v){ try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){} }
+function ler(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function dataBR(iso){ const m = String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (iso||''); }
+function msg(el, texto, tipo='erro'){ el.innerHTML = texto ? `<div class="msg ${tipo}">${esc(texto)}</div>` : ''; }
+
+async function api(acao, dados={}){
+  const r = await fetch(API_URL, { method:'POST', body: JSON.stringify({ acao, senha: estado.senha, tecnico: estado.tecnico, ...dados }) });
+  const j = await r.json();
+  if(!j.ok){
+    if(j.auth === false && acao !== 'login'){ sair(); }
+    throw new Error(j.erro || 'Erro ao falar com a planilha.');
+  }
+  return j;
+}
+
+/* ---------- login ---------- */
+function telaLogin(erro=''){
+  $('#btSair').style.display = 'none'; $('#quem').textContent = '';
+  app.innerHTML = `
+    <div class="card centro">
+      <h2 style="margin-top:0">Acesso restrito</h2>
+      <p style="color:var(--suave);margin-top:0">${PAT_URL ? 'Entre para ver a ficha do equipamento <b>'+esc(PAT_URL)+'</b>.' : 'Entre para acessar o inventário.'}</p>
+      <div id="lMsg"></div>
+      <label for="lTec">Técnico</label>
+      <select id="lTec">${TECNICOS.map(t=>`<option ${t===ler('inv_tec')?'selected':''}>${esc(t)}</option>`).join('')}</select>
+      <label for="lSenha">Senha</label>
+      <input id="lSenha" type="password" autocomplete="current-password">
+      <div class="rodape"><button class="prim" id="lEntrar">Entrar</button></div>
+    </div>`;
+  if(erro) msg($('#lMsg'), erro);
+  if(API_URL.includes('COLE_AQUI')) msg($('#lMsg'), 'Configure a API_URL no index.html antes de usar.');
+  const entrar = async () => {
+    estado.senha = $('#lSenha').value; estado.tecnico = $('#lTec').value;
+    $('#lEntrar').disabled = true;
+    try{
+      await api('login');
+      guardar('inv_senha', estado.senha); guardar('inv_tec', estado.tecnico);
+      iniciar();
+    }catch(e){ msg($('#lMsg'), e.message); $('#lEntrar').disabled = false; }
+  };
+  $('#lEntrar').onclick = entrar;
+  $('#lSenha').onkeydown = e => { if(e.key==='Enter') entrar(); };
+  $('#lSenha').focus();
+}
+
+function sair(){
+  guardar('inv_senha', null); estado.senha = '';
+  telaLogin();
+}
+$('#btSair').onclick = sair;
+
+/* ---------- início ---------- */
+async function iniciar(){
+  $('#btSair').style.display = ''; $('#quem').textContent = estado.tecnico;
+  if(PAT_URL){ return telaFicha(PAT_URL); }
+  app.innerHTML = '<div class="vazio">Carregando…</div>';
+  try{ await carregar(); telaLista(); }
+  catch(e){ if(!estado.senha) return; app.innerHTML = `<div class="msg erro">${esc(e.message)}</div>`; }
+}
+
+async function carregar(){
+  const j = await api('listar');
+  estado.itens = j.itens || []; estado.proximo = j.proximo || '';
+  const uniq = k => [...new Set(estado.itens.map(i=>i[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+  $('#lSetores').innerHTML = uniq('setor').map(s=>`<option>${esc(s)}</option>`).join('');
+  $('#lResp').innerHTML = uniq('responsavel').map(s=>`<option>${esc(s)}</option>`).join('');
+}
+
+/* ---------- lista ---------- */
+function telaLista(){
+  const setores = [...new Set(estado.itens.map(i=>i.setor).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+  app.innerHTML = `
+    <div class="barra">
+      <input id="busca" placeholder="Buscar patrimônio, tipo, modelo, setor, responsável…" value="${esc(estado.busca)}">
+      <select id="fStatusF"><option value="">Todos os status</option>
+        ${['Em uso','Em estoque','Em manutenção','Emprestado','Baixado'].map(s=>`<option ${s===estado.fStatus?'selected':''}>${s}</option>`).join('')}</select>
+      <select id="fSetorF"><option value="">Todos os setores</option>
+        ${setores.map(s=>`<option ${s===estado.fSetor?'selected':''}>${esc(s)}</option>`).join('')}</select>
+      <button class="prim" id="btNovo">+ Novo</button>
+    </div>
+    <div class="barra" id="barraSel"></div>
+    <div id="tabela"></div>`;
+  $('#busca').oninput = e => { estado.busca = e.target.value; desenharTabela(); };
+  $('#fStatusF').onchange = e => { estado.fStatus = e.target.value; desenharTabela(); };
+  $('#fSetorF').onchange = e => { estado.fSetor = e.target.value; desenharTabela(); };
+  $('#btNovo').onclick = () => abrirForm(null);
+  desenharTabela();
+}
+
+function filtrados(){
+  const b = estado.busca.trim().toLowerCase();
+  return estado.itens.filter(i =>
+    (!estado.fStatus || i.status === estado.fStatus) &&
+    (!estado.fSetor || i.setor === estado.fSetor) &&
+    (!b || [i.patrimonio,i.tipo,i.modelo,i.setor,i.responsavel,i.obs].join(' ').toLowerCase().includes(b))
+  ).sort((a,b)=>a.patrimonio.localeCompare(b.patrimonio,'pt',{numeric:true}));
+}
+
+function desenharTabela(){
+  const lista = filtrados();
+  const n = estado.sel.size;
+  $('#barraSel').innerHTML = `
+    <span style="color:var(--suave);font-size:14px">${lista.length} de ${estado.itens.length} equipamentos${n?` · <b>${n} selecionado(s)</b>`:''}</span>
+    ${n?`<button class="prim" id="btImpSel">Imprimir etiquetas (${n})</button><button id="btLimpar">Limpar seleção</button>`:''}`;
+  if(n){
+    $('#btImpSel').onclick = () => abrirEtiquetas(estado.itens.filter(i=>estado.sel.has(i.patrimonio)));
+    $('#btLimpar').onclick = () => { estado.sel.clear(); desenharTabela(); };
+  }
+  if(!lista.length){
+    $('#tabela').innerHTML = `<div class="card vazio">${estado.itens.length ? 'Nada encontrado com esses filtros.' : 'Nenhum equipamento cadastrado ainda. Clique em “+ Novo”.'}</div>`;
+    return;
+  }
+  const todos = lista.every(i=>estado.sel.has(i.patrimonio));
+  $('#tabela').innerHTML = `
+    <table>
+      <thead><tr>
+        <th style="width:30px"><input type="checkbox" id="selTodos" ${todos?'checked':''} style="width:auto"></th>
+        <th>Patrimônio</th><th>Tipo</th><th class="opc">Marca/modelo</th><th>Setor</th>
+        <th class="opc">Responsável</th><th class="opc">Instalação</th><th>Status</th><th></th>
+      </tr></thead>
+      <tbody>${lista.map(i=>`
+        <tr>
+          <td><input type="checkbox" data-sel="${esc(i.patrimonio)}" ${estado.sel.has(i.patrimonio)?'checked':''} style="width:auto"></td>
+          <td class="pat">${esc(i.patrimonio)}</td>
+          <td>${esc(i.tipo)}</td>
+          <td class="opc">${esc(i.modelo)}</td>
+          <td>${esc(i.setor)}</td>
+          <td class="opc">${esc(i.responsavel)}</td>
+          <td class="opc">${esc(dataBR(i.instalacao))}</td>
+          <td><span class="tag ${esc(i.status)}">${esc(i.status)}</span></td>
+          <td class="acoes">
+            <button data-etq="${esc(i.patrimonio)}" title="Etiqueta">🏷️</button>
+            <button data-ed="${esc(i.patrimonio)}">Editar</button>
+          </td>
+        </tr>`).join('')}
+      </tbody>
+    </table>`;
+  const achar = p => estado.itens.find(i=>i.patrimonio===p);
+  $('#selTodos').onchange = e => { lista.forEach(i => e.target.checked ? estado.sel.add(i.patrimonio) : estado.sel.delete(i.patrimonio)); desenharTabela(); };
+  document.querySelectorAll('[data-sel]').forEach(c => c.onchange = () => { c.checked ? estado.sel.add(c.dataset.sel) : estado.sel.delete(c.dataset.sel); desenharTabela(); });
+  document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => abrirForm(achar(b.dataset.ed)));
+  document.querySelectorAll('[data-etq]').forEach(b => b.onclick = () => abrirEtiquetas([achar(b.dataset.etq)]));
+}
+
+/* ---------- ficha (aberta pelo QR code) ---------- */
+async function telaFicha(pat){
+  app.innerHTML = '<div class="vazio">Carregando ficha…</div>';
+  try{
+    await carregar();
+    const i = estado.itens.find(x => x.patrimonio === pat.trim().toUpperCase());
+    if(!i) throw new Error('Patrimônio ' + pat + ' não encontrado.');
+    app.innerHTML = `
+      <div class="card ficha" style="max-width:640px;margin:0 auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <h2 style="margin:0">${esc(i.patrimonio)}</h2>
+          <span class="tag ${esc(i.status)}">${esc(i.status)}</span>
+        </div>
+        <dl>
+          <dt>Tipo</dt><dd>${esc(i.tipo)||'—'}</dd>
+          <dt>Marca / modelo</dt><dd>${esc(i.modelo)||'—'}</dd>
+          <dt>Setor</dt><dd>${esc(i.setor)||'—'}</dd>
+          <dt>Responsável</dt><dd>${esc(i.responsavel)||'—'}</dd>
+          <dt>Data de instalação</dt><dd>${esc(dataBR(i.instalacao))||'—'}</dd>
+          <dt>Observações</dt><dd style="white-space:pre-wrap">${esc(i.obs)||'—'}</dd>
+          <dt>Último registro</dt><dd>${esc(i.atualizadoEm)}${i.tecnico?' · '+esc(i.tecnico):''}</dd>
+        </dl>
+        <div class="rodape" style="justify-content:flex-start">
+          <button class="prim" id="fiEd">Editar</button>
+          <button id="fiEtq">Imprimir etiqueta</button>
+          <button id="fiLista">Ver inventário completo</button>
+        </div>
+      </div>`;
+    $('#fiEd').onclick = () => abrirForm(i, () => telaFicha(pat));
+    $('#fiEtq').onclick = () => abrirEtiquetas([i]);
+    $('#fiLista').onclick = () => { history.replaceState(null,'',location.pathname); location.reload(); };
+  }catch(e){
+    if(!estado.senha) return;
+    app.innerHTML = `<div class="msg erro">${esc(e.message)}</div><button onclick="location.href=location.pathname">Ir para o inventário</button>`;
+  }
+}
+
+/* ---------- formulário ---------- */
+let aposSalvar = null;
+function abrirForm(item, depois){
+  estado.editando = item; aposSalvar = depois || null;
+  $('#fTitulo').textContent = item ? 'Editar ' + item.patrimonio : 'Novo equipamento';
+  msg($('#fMsg'), '');
+  $('#fPat').value = item ? item.patrimonio : '';
+  $('#fPat').disabled = !!item;
+  $('#fPat').placeholder = estado.proximo ? `em branco = ${estado.proximo}` : 'em branco = gerar automático';
+  $('#fTipo').value = item?.tipo || '';
+  $('#fModelo').value = item?.modelo || '';
+  $('#fSetor').value = item?.setor || '';
+  $('#fResp').value = item?.responsavel || '';
+  $('#fStatus').value = item?.status || 'Em uso';
+  $('#fInst').value = item?.instalacao || '';
+  $('#fObs').value = item?.obs || '';
+  $('#fSalvar').disabled = false;
+  $('#mForm').classList.add('aberto');
+  setTimeout(()=> (item ? $('#fTipo') : $('#fPat')).focus(), 50);
+}
+$('#fCancelar').onclick = () => $('#mForm').classList.remove('aberto');
+$('#fSalvar').onclick = async () => {
+  const item = {
+    patrimonio: $('#fPat').value, tipo: $('#fTipo').value, modelo: $('#fModelo').value,
+    setor: $('#fSetor').value, responsavel: $('#fResp').value, status: $('#fStatus').value,
+    instalacao: $('#fInst').value, obs: $('#fObs').value
+  };
+  if(!item.tipo.trim()) return msg($('#fMsg'), 'Informe o tipo do equipamento.');
+  $('#fSalvar').disabled = true;
+  try{
+    const j = await api('salvar', { item, editando: !!estado.editando });
+    $('#mForm').classList.remove('aberto');
+    if(aposSalvar){ aposSalvar(); return; }
+    await carregar(); telaLista();
+    if(!estado.editando && j.item && confirmarEtiqueta(j.item)) abrirEtiquetas([j.item]);
+  }catch(e){ msg($('#fMsg'), e.message); $('#fSalvar').disabled = false; }
+};
+function confirmarEtiqueta(item){
+  // pergunta discreta dentro da própria página (sem janelas do navegador)
+  const b = $('#barraSel');
+  const d = document.createElement('div');
+  d.className = 'msg ok'; d.style.width = '100%';
+  d.innerHTML = `Equipamento <b>${esc(item.patrimonio)}</b> cadastrado. <button class="prim" style="margin-left:8px;padding:4px 10px">Imprimir etiqueta</button>`;
+  d.querySelector('button').onclick = () => abrirEtiquetas([item]);
+  b.prepend(d);
+  return false;
+}
+
+/* ---------- etiquetas ---------- */
+function qrSvg(texto){
+  const q = qrcode(0, 'L'); q.addData(texto); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(q.isDark(r,c)) d += `M${c},${r}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 ${n+2} ${n+2}" shape-rendering="crispEdges"><rect x="-1" y="-1" width="${n+2}" height="${n+2}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+function urlFicha(p){ return location.origin + location.pathname + '?p=' + encodeURIComponent(p); }
+
+function etiquetaHTML(i){
+  return `<div class="etq">
+    <div class="txt">
+      <img class="logo" src="${LOGO_ETIQUETA}" alt="" onerror="this.outerHTML='<div class=&quot;logo-txt&quot;>${esc(NOME_LOGO)}</div>'">
+      <div class="pat">${esc(i.patrimonio)}</div>
+    </div>
+    <div class="qr">${qrSvg(urlFicha(i.patrimonio))}</div>
+  </div>`;
+}
+
+function medida(){
+  const v = $('#eTam').value;
+  if(v === 'custom') return [ +$('#eW').value || 50, +$('#eH').value || 30 ];
+  return v.split('x').map(Number);
+}
+function aplicarMedida(){
+  const [w,h] = medida();
+  document.documentElement.style.setProperty('--w', w + 'mm');
+  document.documentElement.style.setProperty('--h', h + 'mm');
+  $('#pageSize').textContent = `@page{size:${w}mm ${h}mm;margin:0}`;
+  guardar('inv_tam', $('#eTam').value); guardar('inv_w', w); guardar('inv_h', h);
+}
+function abrirEtiquetas(itens){
+  estado.imprimir = itens.filter(Boolean);
+  if(!estado.imprimir.length) return;
+  const salvo = ler('inv_tam'); if(salvo) $('#eTam').value = salvo;
+  if(ler('inv_w')) $('#eW').value = ler('inv_w');
+  if(ler('inv_h')) $('#eH').value = ler('inv_h');
+  $('#eCustom').style.display = $('#eTam').value === 'custom' ? '' : 'none';
+  aplicarMedida();
+  const html = estado.imprimir.map(etiquetaHTML).join('');
+  $('#ePrevia').innerHTML = html;
+  $('#areaImpressao').innerHTML = html;
+  $('#mEtq').classList.add('aberto');
+}
+$('#eTam').onchange = () => { $('#eCustom').style.display = $('#eTam').value === 'custom' ? '' : 'none'; aplicarMedida(); };
+$('#eW').oninput = $('#eH').oninput = aplicarMedida;
+$('#eFechar').onclick = () => $('#mEtq').classList.remove('aberto');
+$('#eImprimir').onclick = () => window.print();
+
+/* ---------- partida ---------- */
+estado.senha = ler('inv_senha'); estado.tecnico = ler('inv_tec') || TECNICOS[0];
+if(estado.senha){ iniciar(); } else { telaLogin(); }
+</script>
+</body>
+</html>
